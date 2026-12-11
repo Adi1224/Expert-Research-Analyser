@@ -1,0 +1,34 @@
+{
+  "topic": "Residential heat pump adoption",
+  "title": "Sample report: residential heat pump adoption",
+  "sub_questions": [
+    {"id": "q1", "question": "How fast is adoption growing?"},
+    {"id": "q2", "question": "How do running costs compare with gas boilers?"},
+    {"id": "q3", "question": "Do heat pumps work in cold climates?"}
+  ],
+  "corpus": {
+    "sources": [
+      {"id": "s1", "title": "Heat pump market review (fictional sample)", "url": "https://energy-observatory.example/heat-pump-review", "publisher": "Energy Observatory (sample)", "published_at": "2026-03-02", "kind": "web"},
+      {"id": "s2", "title": "Household heating survey (fictional sample)", "url": "https://housing-lab.example/heating-survey.pdf", "publisher": "Housing Lab (sample)", "published_at": "2025-11-18", "kind": "pdf"},
+      {"id": "s3", "title": "Cold-climate field trial (fictional sample)", "url": "https://nordic-trials.example/field-trial", "publisher": "Nordic Trials (sample)", "published_at": "2026-01-10", "kind": "web"},
+      {"id": "s4", "title": "Running-cost explainer (fictional sample)", "url": "https://blog.consumer-watch.example/heat-pump-costs", "publisher": "Consumer Watch (sample)", "published_at": "2026-05-21", "kind": "web"},
+      {"id": "s5", "title": "Consumer Watch syndicated copy (fictional sample)", "url": "https://consumer-watch.example/reprint/heat-pump-costs", "publisher": "Consumer Watch (sample)", "published_at": "2026-05-22", "kind": "web"}
+    ],
+    "passages": [
+      {"id": "p1", "source_id": "s1", "location": "Section 2", "text": "Heat pump sales grew 18% in 2025 as installation subsidies expanded across Europe."},
+      {"id": "p2", "source_id": "s1", "location": "Section 4", "text": "Running costs for heat pumps are lower than gas boilers in most homes once insulation is adequate."},
+      {"id": "p3", "source_id": "s2", "location": "p. 7", "text": "Our survey found heat pump sales grew 18% in 2025, driven by subsidies and rising gas prices."},
+      {"id": "p4", "source_id": "s2", "location": "p. 12", "text": "Households reported running costs for heat pumps were not lower than gas boilers in poorly insulated homes."},
+      {"id": "p5", "source_id": "s3", "location": "Results", "text": "Modern heat pumps work efficiently in cold climates, keeping homes warm at minus 20 degrees in the trial."},
+      {"id": "p6", "source_id": "s3", "location": "Results", "text": "Heat pump sales grew 18% in 2025 in the Nordic markets covered by the trial."},
+      {"id": "p7", "source_id": "s4", "location": null, "text": "Installation costs remain the main barrier, averaging 12000 euros per home before subsidies."},
+      {"id": "p8", "source_id": "s5", "location": null, "text": "Installation costs remain the main barrier, averaging 12000 euros per home before subsidies."}
+    ],
+    "claims": [
+      {"id": "c1", "text": "Heat pump sales grew 18% in 2025.", "passage_ids": ["p1"], "sub_question_id": "q1"},
+      {"id": "c2", "text": "Running costs for heat pumps are lower than gas boilers.", "passage_ids": ["p2"], "sub_question_id": "q2"},
+      {"id": "c3", "text": "Modern heat pumps work efficiently in cold climates.", "passage_ids": ["p5"], "sub_question_id": "q3"},
+      {"id": "c4", "text": "Installation costs average 12000 euros per home before subsidies.", "passage_ids": ["p7"], "sub_question_id": "q2"}
+    ]
+  }
+}
