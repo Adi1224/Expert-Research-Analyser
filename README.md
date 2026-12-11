@@ -44,8 +44,31 @@ npm run dev                              # http://localhost:3000
 | POST   | `/api/research`       | Start a research job (`topic`, `depth`)  |
 | GET    | `/api/research`       | List jobs, newest first                  |
 | GET    | `/api/research/{id}`  | Fetch one job and its report             |
+| POST   | `/api/factcheck/verify` | Verify every claim in a corpus against the other sources |
+| POST   | `/api/reports`        | Verify claims and build a report with numbered citations |
+| GET    | `/api/reports/sample` | Report built offline from a small fictional corpus |
+| POST   | `/api/reports/export?format=markdown\|html\|json` | Download a report |
 
 Jobs are stored in memory and are lost when the server restarts.
+
+### Fact-checking and reports
+
+Each claim is checked against passages from *other* sources (BM25 retrieval, then a judge that
+labels every passage as supporting, contradicting or neutral). Sources on the same domain or from
+the same publisher count as one, so syndicated copies cannot corroborate each other. A claim is
+**supported** when at least two independent sources back it and none credibly contradicts it,
+**disputed** when any independent source contradicts it, and **unverified** otherwise.
+
+Reports number citations in order of first appearance and drop any source id a writer invents.
+The dashboard shows them at `/reports`, with verdict filters and Markdown, HTML, JSON and print
+export.
+
+| Variable | Default | Effect |
+| -------- | ------- | ------ |
+| `ANTHROPIC_API_KEY` | unset | When set, Claude judges evidence and writes report prose |
+| `FACTCHECK_JUDGE` | `auto` | `claude` or `heuristic` (offline, lexical; used in tests) |
+| `REPORT_WRITER` | `auto` | `claude` or `template` (offline, deterministic) |
+| `FACTCHECK_MODEL`, `REPORT_MODEL` | `claude-opus-5-5` | Model used for each step |
 
 ## Development
 
