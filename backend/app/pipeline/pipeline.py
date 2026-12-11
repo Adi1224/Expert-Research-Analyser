@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from .chunking import chunk_document
 from .ids import short_hash
 from .index import BM25Index, Retriever
-from .ingest.web import PageFetcher
+from .ingest.web import Fetcher
 from .llm import LLM, AnswerSegment, SourceBundle
 from .models import (
     Claim,
@@ -48,7 +48,7 @@ class ResearchPipeline:
         self,
         llm: LLM,
         search: SearchProvider | None,
-        fetcher: PageFetcher | None,
+        fetcher: Fetcher | None,
         settings: PipelineSettings | None = None,
         retriever_factory: Callable[[], Retriever] = BM25Index,
     ) -> None:
@@ -58,7 +58,9 @@ class ResearchPipeline:
         self.settings = settings or PipelineSettings()
         self.retriever_factory = retriever_factory
 
-    async def run(self, inputs: ResearchInputs, on_progress: ProgressFn | None = None) -> ResearchResult:
+    async def run(
+        self, inputs: ResearchInputs, on_progress: ProgressFn | None = None
+    ) -> ResearchResult:
         progress = on_progress or (lambda stage, detail: None)
         s = self.settings
         warnings: list[str] = []
@@ -68,7 +70,12 @@ class ResearchPipeline:
         progress("planning", topic)
         planned = await self.llm.plan(topic, s.max_sub_questions)
         sub_questions = [
-            SubQuestion(id=f"sq{i}", question=p.question, rationale=p.rationale, search_queries=p.search_queries)
+            SubQuestion(
+                id=f"sq{i}",
+                question=p.question,
+                rationale=p.rationale,
+                search_queries=p.search_queries,
+            )
             for i, p in enumerate(planned, start=1)
         ]
         if not sub_questions:
@@ -76,7 +83,10 @@ class ResearchPipeline:
 
         # 2. Gather
         documents: list[Document] = list(inputs.documents)
-        progress("gathering", f"{len(inputs.urls)} URLs, web search {'on' if inputs.web_search else 'off'}")
+        progress(
+            "gathering",
+            f"{len(inputs.urls)} URLs, web search {'on' if inputs.web_search else 'off'}",
+        )
         documents += await self._fetch_urls(inputs.urls, SourceKind.url, warnings)
         if inputs.web_search:
             documents += await self._web_documents(sub_questions, warnings)
@@ -97,14 +107,18 @@ class ResearchPipeline:
             index.add(passages)
         progress("indexed", f"{len(sources)} sources, {len(all_passages)} passages")
         if not all_passages:
-            raise RuntimeError("No source material was found or uploaded, so there is nothing to analyse")
+            raise RuntimeError(
+                "No source material was found or uploaded, so there is nothing to analyse"
+            )
 
         # 4. Answer each sub-question from its retrieved passages
         sem = asyncio.Semaphore(s.concurrency)
         used_passages: dict[str, Passage] = {}
         claims: list[Claim] = []
 
-        async def answer(sq: SubQuestion) -> tuple[SubQuestion, list[SourceBundle], list[AnswerSegment]]:
+        async def answer(
+            sq: SubQuestion,
+        ) -> tuple[SubQuestion, list[SourceBundle], list[AnswerSegment]]:
             query = " ".join([sq.question, *sq.search_queries])
             hits = [p for p, _ in index.search(query, s.passages_per_question)]
             bundles = _bundle(hits, sources)
@@ -113,13 +127,17 @@ class ResearchPipeline:
                 segments = await self.llm.answer(sq.question, bundles) if bundles else []
             return sq, bundles, segments
 
-        answered = await asyncio.gather(*(answer(sq) for sq in sub_questions), return_exceptions=True)
+        answered = await asyncio.gather(
+            *(answer(sq) for sq in sub_questions), return_exceptions=True
+        )
         findings: list[SubQuestionFinding] = []
         for sq, outcome in zip(sub_questions, answered, strict=True):
             if isinstance(outcome, BaseException):
                 log.warning("sub-question %s failed: %s", sq.id, outcome)
                 warnings.append(f"Could not answer '{sq.question}': {outcome}")
-                findings.append(SubQuestionFinding(sub_question_id=sq.id, answer_markdown="", claim_ids=[]))
+                findings.append(
+                    SubQuestionFinding(sub_question_id=sq.id, answer_markdown="", claim_ids=[])
+                )
                 continue
             _, bundles, segments = outcome
             if not bundles:
@@ -127,7 +145,9 @@ class ResearchPipeline:
             for b in bundles:
                 for p in b.passages:
                     used_passages[p.id] = p
-            new_claims, ordered = _claims_from_segments(segments, bundles, sq.id, start=len(claims) + 1)
+            new_claims, ordered = _claims_from_segments(
+                segments, bundles, sq.id, start=len(claims) + 1
+            )
             claims += new_claims
             findings.append(
                 SubQuestionFinding(
@@ -151,16 +171,20 @@ class ResearchPipeline:
             for b in bundles:
                 for p in b.passages:
                     used_passages[p.id] = p
-            summary_claims, ordered = _claims_from_segments(segments, bundles, None, start=len(claims) + 1)
+            summary_claims, ordered = _claims_from_segments(
+                segments, bundles, None, start=len(claims) + 1
+            )
             claims += summary_claims
             summary_md = _render_placeholder(ordered)
-        except Exception as exc:  # noqa: BLE001 - keep the findings even if the summary fails
+        except Exception as exc:
             log.warning("summary failed: %s", exc)
             warnings.append(f"Executive summary failed: {exc}")
 
         # 6. Assemble: number sources in first-cited order for readable markers.
         used_source_ids = list(dict.fromkeys(p.source_id for p in used_passages.values()))
-        cited_order = list(dict.fromkeys(all_passages[pid].source_id for c in claims for pid in c.passage_ids))
+        cited_order = list(
+            dict.fromkeys(all_passages[pid].source_id for c in claims for pid in c.passage_ids)
+        )
         ordered_sources = cited_order + [sid for sid in used_source_ids if sid not in cited_order]
         numbers = {sid: i for i, sid in enumerate(ordered_sources, start=1)}
         claim_map = {c.id: c for c in claims}
@@ -185,12 +209,19 @@ class ResearchPipeline:
 
     # ------------------------------------------------------------ gathering
 
-    async def _web_documents(self, sub_questions: Sequence[SubQuestion], warnings: list[str]) -> list[Document]:
+    async def _web_documents(
+        self, sub_questions: Sequence[SubQuestion], warnings: list[str]
+    ) -> list[Document]:
         if self.search is None:
-            warnings.append("Web search is not configured (set BRAVE_SEARCH_API_KEY); used uploads and URLs only")
+            warnings.append(
+                "Web search is not configured (set BRAVE_SEARCH_API_KEY); "
+                "used uploads and URLs only"
+            )
             return []
         s = self.settings
-        queries = list(dict.fromkeys(q for sq in sub_questions for q in (sq.search_queries or [sq.question])))
+        queries = list(
+            dict.fromkeys(q for sq in sub_questions for q in (sq.search_queries or [sq.question]))
+        )
         results = await asyncio.gather(
             *(self.search.search(q, s.results_per_query) for q in queries), return_exceptions=True
         )
@@ -223,7 +254,7 @@ class ResearchPipeline:
                         doc.source.publisher = hit.publisher
                     if doc.sections:
                         return doc
-                except Exception as exc:  # noqa: BLE001 - any fetch failure falls back to snippets
+                except Exception as exc:
                     log.info("fetch failed for %s: %s", hit.url, exc)
                 # Fall back to the search snippets so the result is still citable.
                 text = "\n\n".join(t for t in [hit.snippet, *hit.extra_snippets] if t)
@@ -243,14 +274,18 @@ class ResearchPipeline:
         docs = await asyncio.gather(*(one(h) for h in hits))
         return [d for d in docs if d is not None]
 
-    async def _fetch_urls(self, urls: list[str], kind: SourceKind, warnings: list[str]) -> list[Document]:
+    async def _fetch_urls(
+        self, urls: list[str], kind: SourceKind, warnings: list[str]
+    ) -> list[Document]:
         if not urls:
             return []
         if self.fetcher is None:
             warnings.append("URL fetching is not configured")
             return []
         fetcher = self.fetcher
-        results = await asyncio.gather(*(fetcher.fetch(u, kind) for u in urls), return_exceptions=True)
+        results = await asyncio.gather(
+            *(fetcher.fetch(u, kind) for u in urls), return_exceptions=True
+        )
         docs: list[Document] = []
         for u, r in zip(urls, results, strict=True):
             if isinstance(r, BaseException):
@@ -295,7 +330,10 @@ _MARK = "\x00claim:{}\x00"
 
 
 def _claims_from_segments(
-    segments: list[AnswerSegment], bundles: list[SourceBundle], sub_question_id: str | None, start: int
+    segments: list[AnswerSegment],
+    bundles: list[SourceBundle],
+    sub_question_id: str | None,
+    start: int,
 ) -> tuple[list[Claim], list[tuple[str, str | None]]]:
     """Cited segments become claims. Returns claims and (text, claim_id|None) in order."""
     claims: list[Claim] = []
@@ -343,7 +381,9 @@ def _render_placeholder(ordered: list[tuple[str, str | None]]) -> str:
     return "".join(out).strip()
 
 
-def _render_markers(md: str, claims: dict[str, Claim], passages: dict[str, Passage], numbers: dict[str, int]) -> str:
+def _render_markers(
+    md: str, claims: dict[str, Claim], passages: dict[str, Passage], numbers: dict[str, int]
+) -> str:
     for cid, claim in claims.items():
         mark = _MARK.format(cid)
         if mark not in md:

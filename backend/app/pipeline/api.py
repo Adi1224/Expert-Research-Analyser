@@ -35,7 +35,9 @@ async def run_research(
     for f in files:
         data = await f.read(settings.max_download_bytes + 1)
         if len(data) > settings.max_download_bytes:
-            raise HTTPException(413, f"{f.filename} is larger than {settings.max_download_bytes} bytes")
+            raise HTTPException(
+                413, f"{f.filename} is larger than {settings.max_download_bytes} bytes"
+            )
         try:
             documents.append(load_upload(f.filename or "upload", data, f.content_type))
         except UnsupportedFileError as exc:

@@ -6,6 +6,7 @@ import asyncio
 import ipaddress
 import socket
 from datetime import datetime
+from typing import Protocol
 from urllib.parse import urljoin, urlparse
 
 import httpx2 as httpx
@@ -16,7 +17,18 @@ from ..models import Document, Source, SourceKind
 from .files import load_pdf
 
 USER_AGENT = "ExpertResearchAnalyser/0.1 (+research pipeline)"
-_DROP_TAGS = ["script", "style", "noscript", "nav", "header", "footer", "aside", "form", "svg", "iframe"]
+_DROP_TAGS = [
+    "script",
+    "style",
+    "noscript",
+    "nav",
+    "header",
+    "footer",
+    "aside",
+    "form",
+    "svg",
+    "iframe",
+]
 _BLOCK_TAGS = ["h1", "h2", "h3", "h4", "p", "li", "blockquote", "pre", "td", "th", "figcaption"]
 
 
@@ -39,13 +51,19 @@ async def assert_public_url(url: str) -> None:
             raise UnsafeURLError(f"Refusing to fetch non-public address {ip} for {url}")
 
 
-def html_to_document(html: str, url: str, kind: SourceKind, fallback_title: str | None = None) -> Document:
+def html_to_document(
+    html: str, url: str, kind: SourceKind, fallback_title: str | None = None
+) -> Document:
     soup = BeautifulSoup(html, "html.parser")
     title = (soup.title.string or "").strip() if soup.title and soup.title.string else ""
     og_site = soup.find("meta", attrs={"property": "og:site_name"})
     publisher = og_site.get("content") if og_site else None
     published = None
-    for key, value in (("property", "article:published_time"), ("name", "date"), ("itemprop", "datePublished")):
+    for key, value in (
+        ("property", "article:published_time"),
+        ("name", "date"),
+        ("itemprop", "datePublished"),
+    ):
         tag = soup.find("meta", attrs={key: value})
         if tag and tag.get("content"):
             try:
@@ -85,19 +103,33 @@ def html_to_document(html: str, url: str, kind: SourceKind, fallback_title: str 
     return Document(source=source, sections=sections)
 
 
+class Fetcher(Protocol):
+    async def fetch(
+        self, url: str, kind: SourceKind = SourceKind.url, title: str | None = None
+    ) -> Document: ...
+
+
 class PageFetcher:
-    def __init__(self, client: httpx.AsyncClient, timeout_s: float = 15.0, max_bytes: int = 10 * 1024 * 1024) -> None:
+    def __init__(
+        self, client: httpx.AsyncClient, timeout_s: float = 15.0, max_bytes: int = 10 * 1024 * 1024
+    ) -> None:
         self.client = client
         self.timeout_s = timeout_s
         self.max_bytes = max_bytes
 
-    async def fetch(self, url: str, kind: SourceKind = SourceKind.url, title: str | None = None) -> Document:
+    async def fetch(
+        self, url: str, kind: SourceKind = SourceKind.url, title: str | None = None
+    ) -> Document:
         # Follow redirects by hand so every hop is checked against private ranges.
         current = url
         for _ in range(5):
             await assert_public_url(current)
             async with self.client.stream(
-                "GET", current, timeout=self.timeout_s, follow_redirects=False, headers={"User-Agent": USER_AGENT}
+                "GET",
+                current,
+                timeout=self.timeout_s,
+                follow_redirects=False,
+                headers={"User-Agent": USER_AGENT},
             ) as resp:
                 if resp.is_redirect and "location" in resp.headers:
                     current = urljoin(current, resp.headers["location"])
@@ -123,6 +155,8 @@ class PageFetcher:
         if "html" in ctype or text.lstrip().lower().startswith(("<!doctype", "<html")):
             return html_to_document(text, current, kind, fallback_title=title)
         return Document(
-            source=Source(id=f"src_{short_hash(current)}", title=title or current, url=current, kind=kind),
+            source=Source(
+                id=f"src_{short_hash(current)}", title=title or current, url=current, kind=kind
+            ),
             sections=[(None, text)],
         )

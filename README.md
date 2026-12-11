@@ -27,6 +27,10 @@ uvicorn app.main:app --reload            # http://localhost:8000, docs at /docs
 
 Settings are read from environment variables prefixed `ERA_` (see `backend/.env.example`).
 
+By default the API returns placeholder reports. To run the real research pipeline, set
+`ERA_ANALYSER=pipeline`, Anthropic credentials (`ant auth login` or `ANTHROPIC_API_KEY`) and,
+for web search, `BRAVE_SEARCH_API_KEY`. See `backend/app/pipeline/README.md` for how it works.
+
 ### Dashboard
 
 ```bash
@@ -44,6 +48,7 @@ npm run dev                              # http://localhost:3000
 | POST   | `/api/research`       | Start a research job (`topic`, `depth`)  |
 | GET    | `/api/research`       | List jobs, newest first                  |
 | GET    | `/api/research/{id}`  | Fetch one job and its report             |
+| POST   | `/api/pipeline/research` | Run the pipeline on a topic plus uploaded PDF/DOCX/TXT and URLs (multipart); returns sources, passages and claims linked to passages |
 
 Jobs are stored in memory and are lost when the server restarts.
 
@@ -69,7 +74,8 @@ backend/
     api/deps.py        # Dependency providers (override in tests)
     api/routes/        # health, research
     schemas/           # Pydantic request/response models
-    services/          # Analyser protocol + stub, ResearchService
+    services/          # Analyser protocol + stub, pipeline adapter, ResearchService
+    pipeline/          # Research pipeline: plan, search/ingest, chunk/index, cited claims
   tests/
 frontend/
   src/

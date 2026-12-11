@@ -37,7 +37,11 @@ class BraveSearch:
         self.country = country
 
     async def search(self, query: str, count: int) -> list[SearchHit]:
-        params: dict[str, str | int] = {"q": query, "count": max(1, min(count, 20)), "text_decorations": "false"}
+        params: dict[str, str | int] = {
+            "q": query,
+            "count": max(1, min(count, 20)),
+            "text_decorations": "false",
+        }
         if self.country:
             params["country"] = self.country
         resp = await self.client.get(

@@ -18,21 +18,26 @@ def load_upload(filename: str, data: bytes, content_type: str | None = None) -> 
     ct = (content_type or "").split(";")[0].strip().lower()
     if ext == ".pdf" or ct == "application/pdf":
         return load_pdf(data, title=filename)
-    if ext == ".docx" or ct == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    if (
+        ext == ".docx"
+        or ct == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ):
         return load_docx(data, title=filename)
     if ext in {".txt", ".md", ".markdown"} or ct.startswith("text/"):
         return load_text(data, title=filename)
     raise UnsupportedFileError(f"Unsupported file type for {filename!r}: use PDF, DOCX, TXT or MD")
 
 
-def load_pdf(data: bytes, title: str, url: str | None = None, kind: SourceKind = SourceKind.pdf) -> Document:
+def load_pdf(
+    data: bytes, title: str, url: str | None = None, kind: SourceKind = SourceKind.pdf
+) -> Document:
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(data))
     meta_title = None
     try:
         meta_title = reader.metadata.title if reader.metadata else None
-    except Exception:  # noqa: BLE001 - malformed metadata should not block the text
+    except Exception:
         meta_title = None
     sections: list[tuple[str | None, str]] = []
     for i, page in enumerate(reader.pages, start=1):

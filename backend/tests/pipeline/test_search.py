@@ -3,6 +3,8 @@ import pytest
 
 from app.pipeline.search import BraveSearch, SearchError
 
+pytestmark = pytest.mark.anyio
+
 
 async def test_brave_parses_results_and_sends_key():
     seen = {}
@@ -35,6 +37,8 @@ async def test_brave_parses_results_and_sends_key():
 
 
 async def test_brave_errors_are_reported():
-    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(429))) as client:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(429))
+    ) as client:
         with pytest.raises(SearchError, match="rate limit"):
             await BraveSearch("k", client).search("q", 5)

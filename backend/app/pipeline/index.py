@@ -107,7 +107,12 @@ class BM25Index:
                 if not f:
                     continue
                 idf = math.log(1 + (n - self._df[term] + 0.5) / (self._df[term] + 0.5))
-                score += idf * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * self._lens[i] / avg))
+                score += (
+                    idf
+                    * f
+                    * (self.k1 + 1)
+                    / (f + self.k1 * (1 - self.b + self.b * self._lens[i] / avg))
+                )
             if score > 0:
                 scored.append((score, i))
         scored.sort(key=lambda s: (-s[0], s[1]))

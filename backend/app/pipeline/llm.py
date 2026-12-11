@@ -40,10 +40,10 @@ class ResearchPlan(BaseModel):
 
 
 PLANNER_SYSTEM = """You are the planning stage of a research assistant.
-Break the user's topic into distinct sub-questions that together cover it: definitions and background, \
-current state and key evidence, competing views or controversies, and implications or open questions, \
-as relevant to the topic. Avoid overlap between sub-questions. For each, write short keyword-style \
-web search queries that would find primary or authoritative sources."""
+Break the user's topic into distinct sub-questions that together cover it: definitions and \
+background, current state and key evidence, competing views or controversies, and implications \
+or open questions, as relevant to the topic. Avoid overlap between sub-questions. For each, \
+write short keyword-style web search queries that would find primary or authoritative sources."""
 
 
 # ---------------------------------------------------------------- answering
@@ -71,16 +71,17 @@ class SourceBundle:
     passages: list[Passage]
 
 
-ANSWER_SYSTEM = """You are the analysis stage of a research assistant. Answer the question using only \
-the provided documents. Every factual sentence must be supported by a citation to the documents. \
-If sources disagree, say so and cite each side. If the documents do not contain enough evidence to \
-answer part of the question, say plainly what is missing rather than filling the gap from memory. \
-Write concise, well-organised prose in Markdown (short paragraphs or bullet points), no preamble."""
+ANSWER_SYSTEM = """You are the analysis stage of a research assistant. Answer the question using \
+only the provided documents. Every factual sentence must be supported by a citation to the \
+documents. If sources disagree, say so and cite each side. If the documents do not contain enough \
+evidence to answer part of the question, say plainly what is missing rather than filling the gap \
+from memory. Write concise, well-organised prose in Markdown (short paragraphs or bullet \
+points), no preamble."""
 
 SUMMARY_SYSTEM = """You are the synthesis stage of a research assistant. Using only the provided \
 documents, write an executive summary of the research topic: the key findings, notable trends, \
-points of disagreement, and the main gaps in the evidence. Every factual sentence must be supported \
-by a citation. Write 3-6 short paragraphs or bullets of Markdown, no preamble."""
+points of disagreement, and the main gaps in the evidence. Every factual sentence must be \
+supported by a citation. Write 3-6 short paragraphs or bullets of Markdown, no preamble."""
 
 
 def build_documents(bundles: list[SourceBundle]) -> list[dict[str, Any]]:
@@ -99,7 +100,10 @@ def build_documents(bundles: list[SourceBundle]) -> list[dict[str, Any]]:
                 "source": {
                     "type": "content",
                     "content": [
-                        {"type": "text", "text": (f"[{p.location}] " if p.location else "") + p.text}
+                        {
+                            "type": "text",
+                            "text": (f"[{p.location}] " if p.location else "") + p.text,
+                        }
                         for p in b.passages
                     ],
                 },
@@ -140,7 +144,9 @@ class LLM(Protocol):
 
 
 class ClaudeLLM:
-    def __init__(self, client: anthropic.AsyncAnthropic | None = None, model: str = "claude-opus-5-5") -> None:
+    def __init__(
+        self, client: anthropic.AsyncAnthropic | None = None, model: str = "claude-opus-5-5"
+    ) -> None:
         self.client = client or anthropic.AsyncAnthropic()
         self.model = model
 
@@ -155,7 +161,9 @@ class ClaudeLLM:
             messages=[
                 {
                     "role": "user",
-                    "content": f"Topic: {topic}\n\nReturn between 2 and {max_questions} sub-questions.",
+                    "content": (
+                        f"Topic: {topic}\n\nReturn between 2 and {max_questions} sub-questions."
+                    ),
                 }
             ],
             output_format=ResearchPlan,
@@ -197,4 +205,6 @@ class ClaudeLLM:
         if getattr(response, "stop_reason", None) == "refusal":
             details = getattr(response, "stop_details", None)
             category = getattr(details, "category", None) if details else None
-            raise LLMRefusalError(f"Claude declined this request (category: {category or 'unspecified'})")
+            raise LLMRefusalError(
+                f"Claude declined this request (category: {category or 'unspecified'})"
+            )

@@ -14,7 +14,9 @@ def test_upload_route_runs_pipeline(monkeypatch):
     monkeypatch.setattr(
         api,
         "build_pipeline",
-        lambda http, settings: ResearchPipeline(FakeLLM(questions=["coral notes"]), None, None, PipelineSettings()),
+        lambda http, settings: ResearchPipeline(
+            FakeLLM(questions=["coral notes"]), None, None, PipelineSettings()
+        ),
     )
     app = FastAPI()
     app.include_router(api.router)
@@ -22,7 +24,9 @@ def test_upload_route_runs_pipeline(monkeypatch):
     resp = client.post(
         "/pipeline/research",
         data={"topic": "coral notes", "web_search": "false"},
-        files={"files": ("notes.md", io.BytesIO(b"Coral notes: reefs are bleaching."), "text/markdown")},
+        files={
+            "files": ("notes.md", io.BytesIO(b"Coral notes: reefs are bleaching."), "text/markdown")
+        },
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -30,6 +34,8 @@ def test_upload_route_runs_pipeline(monkeypatch):
     assert body["claims"][0]["passage_ids"]
 
     bad = client.post(
-        "/pipeline/research", data={"topic": "coral"}, files={"files": ("x.exe", b"MZ", "application/octet-stream")}
+        "/pipeline/research",
+        data={"topic": "coral"},
+        files={"files": ("x.exe", b"MZ", "application/octet-stream")},
     )
     assert bad.status_code == 415

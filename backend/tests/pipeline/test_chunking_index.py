@@ -3,7 +3,7 @@ from app.pipeline.index import BM25Index
 from app.pipeline.models import Document, Passage, Source, SourceKind
 
 
-def _doc(sections):
+def _doc(sections: list[tuple[str | None, str]]) -> Document:
     return Document(source=Source(id="src_a", title="A", kind=SourceKind.text), sections=sections)
 
 
@@ -35,7 +35,9 @@ def test_bm25_ranks_relevant_passage_first():
     idx = BM25Index()
     idx.add(
         [
-            Passage(id="a:p0", source_id="a", text="Solar panels convert sunlight into electricity."),
+            Passage(
+                id="a:p0", source_id="a", text="Solar panels convert sunlight into electricity."
+            ),
             Passage(id="a:p1", source_id="a", text="Wind turbines generate power from moving air."),
             Passage(id="b:p0", source_id="b", text="The history of the printing press."),
         ]

@@ -11,25 +11,38 @@ from .fakes import FakeFetcher, FakeLLM, FakeSearch
 
 PAGE = "<html><head><title>{t}</title></head><body><article><p>{body}</p></article></body></html>"
 
+pytestmark = pytest.mark.anyio
 
-def _upload():
+
+def _upload() -> Document:
     return Document(
         source=Source(id="src_up", title="My notes.pdf", kind=SourceKind.pdf),
         sections=[
-            ("p. 1", "Coral reefs host a quarter of marine species. Coral bleaching is rising with ocean warming.")
+            (
+                "p. 1",
+                "Coral reefs host a quarter of marine species. "
+                "Coral bleaching is rising with ocean warming.",
+            )
         ],
     )
 
 
-def _pipeline(llm, search=None, fetcher=None):
-    return ResearchPipeline(llm=llm, search=search, fetcher=fetcher, settings=PipelineSettings(brave_api_key=None))
+def _pipeline(
+    llm: FakeLLM, search: FakeSearch | None = None, fetcher: FakeFetcher | None = None
+) -> ResearchPipeline:
+    return ResearchPipeline(
+        llm=llm, search=search, fetcher=fetcher, settings=PipelineSettings(brave_api_key=None)
+    )
 
 
 async def test_end_to_end_claims_link_to_cited_passages():
     hits = [
         SearchHit(title="Reef study", url="https://a.org/reef", snippet="s"),
         SearchHit(
-            title="Dead link", url="https://b.org/gone", snippet="Coral reefs bleaching snippet text", publisher="B"
+            title="Dead link",
+            url="https://b.org/gone",
+            snippet="Coral reefs bleaching snippet text",
+            publisher="B",
         ),
     ]
     fetcher = FakeFetcher(
@@ -71,7 +84,10 @@ async def test_end_to_end_claims_link_to_cited_passages():
     assert "\x00" not in result.summary_markdown
     markers = {
         int(n)
-        for n in re.findall(r"\[(\d+)\]", result.summary_markdown + "".join(f.answer_markdown for f in result.findings))
+        for n in re.findall(
+            r"\[(\d+)\]",
+            result.summary_markdown + "".join(f.answer_markdown for f in result.findings),
+        )
     }
     assert markers and markers <= set(range(1, len(result.sources) + 1))
     assert re.search(r"\.\s\[\d+\]", result.findings[0].answer_markdown)
@@ -79,15 +95,21 @@ async def test_end_to_end_claims_link_to_cited_passages():
 
 async def test_no_search_configured_uses_uploads_and_warns():
     llm = FakeLLM()
-    result = await _pipeline(llm).run(ResearchInputs(topic="coral reefs bleaching", documents=[_upload()]))
+    result = await _pipeline(llm).run(
+        ResearchInputs(topic="coral reefs bleaching", documents=[_upload()])
+    )
     assert any("BRAVE_SEARCH_API_KEY" in w for w in result.warnings)
     assert [s.id for s in result.sources] == ["src_up"]
 
 
 async def test_failures_are_isolated():
-    llm = FakeLLM(questions=["Coral bleaching causes", "Coral reefs broken question"], fail_on="broken")
+    llm = FakeLLM(
+        questions=["Coral bleaching causes", "Coral reefs broken question"], fail_on="broken"
+    )
     result = await _pipeline(llm, FakeSearch([], fail=True), FakeFetcher({})).run(
-        ResearchInputs(topic="coral reefs", documents=[_upload()], urls=["https://nowhere.example/x"])
+        ResearchInputs(
+            topic="coral reefs", documents=[_upload()], urls=["https://nowhere.example/x"]
+        )
     )
     assert any("Search failed" in w for w in result.warnings)
     assert any("Could not load https://nowhere.example/x" in w for w in result.warnings)

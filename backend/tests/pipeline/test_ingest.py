@@ -57,10 +57,14 @@ def test_html_extraction_drops_chrome_and_reads_metadata():
     doc = html_to_document(html, "https://ex.org/r", SourceKind.web)
     assert doc.source.title == "Reef report"
     assert doc.source.publisher == "Ocean Institute"
+    assert doc.source.published_at is not None
     assert doc.source.published_at.year == 2025
-    assert doc.sections == [("Findings", "Coral cover declined by fourteen percent between 2009 and 2018.")]
+    assert doc.sections == [
+        ("Findings", "Coral cover declined by fourteen percent between 2009 and 2018.")
+    ]
 
 
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     "url", ["http://127.0.0.1/x", "http://localhost:8000", "file:///etc/passwd", "http://10.0.0.5/"]
 )

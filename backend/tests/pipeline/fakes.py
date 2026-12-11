@@ -62,7 +62,9 @@ class FakeFetcher:
         self.pages = pages
         self.fetched: list[str] = []
 
-    async def fetch(self, url: str, kind: SourceKind = SourceKind.url, title: str | None = None) -> Document:
+    async def fetch(
+        self, url: str, kind: SourceKind = SourceKind.url, title: str | None = None
+    ) -> Document:
         self.fetched.append(url)
         if url not in self.pages:
             raise ValueError("404")
